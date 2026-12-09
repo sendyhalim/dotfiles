@@ -78,7 +78,12 @@ func TestLinkItemRefusesToReplaceARealFile(t *testing.T) {
 	fixture := newLinkFixture()
 	fixture.fileSystem.addFile(fakeLinkPath)
 
-	assertStatus(t, fixture.item, StatusMissing)
+	// Blocked, not missing: an install must not even try, and the person has to move the file.
+	checkResult := assertStatus(t, fixture.item, StatusBlocked)
+
+	if !strings.Contains(checkResult.Detail, "a real file or folder is in the way") {
+		t.Errorf("detail is %q", checkResult.Detail)
+	}
 
 	err := fixture.item.Apply()
 
@@ -98,6 +103,8 @@ func TestLinkItemRefusesToReplaceARealFile(t *testing.T) {
 func TestLinkItemRefusesToReplaceARealFolder(t *testing.T) {
 	fixture := newLinkFixture()
 	fixture.fileSystem.addDirectory(fakeLinkPath)
+
+	assertStatus(t, fixture.item, StatusBlocked)
 
 	err := fixture.item.Apply()
 
@@ -168,12 +175,12 @@ func TestDirectoryItemAcceptsALinkToAFolder(t *testing.T) {
 	assertStatus(t, item, StatusInPlace)
 }
 
-func TestDirectoryItemIsMissingWhenAFileIsInTheWay(t *testing.T) {
+func TestDirectoryItemIsBlockedWhenAFileIsInTheWay(t *testing.T) {
 	fileSystem := newFakeFileSystem()
 	fileSystem.addFile("/home/newjoiner/.vim")
 	item := DirectoryItem{Path: "/home/newjoiner/.vim", FileSystem: fileSystem}
 
-	checkResult := assertStatus(t, item, StatusMissing)
+	checkResult := assertStatus(t, item, StatusBlocked)
 
 	if !strings.Contains(checkResult.Detail, "a file with this name is in the way") {
 		t.Errorf("detail is %q", checkResult.Detail)

@@ -10,8 +10,12 @@ const (
 	OutcomeInstalled Outcome = "installed"
 	// OutcomeSkipped means the item cannot be checked right now, and that this is expected.
 	OutcomeSkipped Outcome = "skipped"
-	// OutcomeMissing means the healthcheck found the item not in place.
+	// OutcomeMissing means the healthcheck found the item not in place. An install would put it
+	// in place.
 	OutcomeMissing Outcome = "missing"
+	// OutcomeBlocked means the item is not in place and an install cannot put it there until
+	// the person clears what is in the way. An install does not touch a blocked item.
+	OutcomeBlocked Outcome = "blocked"
 	// OutcomeFailed means the check itself broke, or the install tried and the item is still
 	// not in place.
 	OutcomeFailed Outcome = "failed"
@@ -30,10 +34,17 @@ type Report struct {
 	ItemReports []ItemReport
 }
 
-// HasProblem is true when at least one item is missing or failed.
+// HasProblem is true when at least one item is missing, blocked or failed.
 func (report Report) HasProblem() bool {
+	return report.HasOutcome(OutcomeMissing) ||
+		report.HasOutcome(OutcomeBlocked) ||
+		report.HasOutcome(OutcomeFailed)
+}
+
+// HasOutcome is true when at least one item ended with this outcome.
+func (report Report) HasOutcome(outcome Outcome) bool {
 	for _, itemReport := range report.ItemReports {
-		if itemReport.Outcome == OutcomeMissing || itemReport.Outcome == OutcomeFailed {
+		if itemReport.Outcome == outcome {
 			return true
 		}
 	}
@@ -41,7 +52,9 @@ func (report Report) HasProblem() bool {
 	return false
 }
 
-// Healthcheck looks at every item and changes nothing.
+// Healthcheck looks at every item and changes nothing. It is also the dry run of Install: an
+// item reported as missing is one Install would put in place, and an item reported as blocked
+// is one Install would leave alone.
 func Healthcheck(items []Item) Report {
 	report := Report{}
 
@@ -61,7 +74,8 @@ type InstallInput struct {
 }
 
 // Install puts every missing item in place. One item that fails does not stop the others:
-// a broken package source must not keep the links from being created.
+// a broken package source must not keep the links from being created. A blocked item is
+// reported and left alone.
 func Install(input InstallInput) Report {
 	report := Report{}
 
@@ -96,6 +110,14 @@ func checkItem(item Item) ItemReport {
 
 	if checkResult.Status == StatusMissing {
 		return ItemReport{ItemName: item.Name(), Outcome: OutcomeMissing, Detail: checkResult.Detail}
+	}
+
+	if checkResult.Status == StatusBlocked {
+		return ItemReport{
+			ItemName: item.Name(),
+			Outcome:  OutcomeBlocked,
+			Detail:   checkResult.Detail,
+		}
 	}
 
 	return ItemReport{ItemName: item.Name(), Outcome: OutcomeOK}

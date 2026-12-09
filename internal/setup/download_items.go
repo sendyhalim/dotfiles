@@ -105,8 +105,9 @@ func (item DownloadFileItem) Apply() error {
 }
 
 // ManualStepItem is something dotfilesctl can check but cannot install by itself, for example
-// Homebrew, whose installer asks questions. Apply always fails with ManualStepRequiredError,
-// which carries the instruction to follow.
+// Homebrew, whose installer asks questions. While the step is not done, Check answers "blocked"
+// with the instruction to follow. Apply always fails with ManualStepRequiredError, which
+// carries the same instruction.
 type ManualStepItem struct {
 	StepName string
 	// IsDone only looks. It follows the same rules as Item.Check: no network, no password.
@@ -127,7 +128,7 @@ func (item ManualStepItem) Check() (CheckResult, error) {
 	}
 
 	if !isDone {
-		return resultMissing(item.Instruction), nil
+		return resultBlocked(item.Instruction), nil
 	}
 
 	return resultInPlace(), nil

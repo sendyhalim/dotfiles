@@ -23,6 +23,20 @@ func runSetupCommand(commandName string, commandArguments []string) int {
 	repositoryDirectory := flags.String(
 		"repository", defaultRepositoryDirectory, "folder of the dotfiles repository",
 	)
+	isDryRun := false
+
+	// Only `install` changes anything, so only `install` has a dry run. The dry run is the
+	// default: a plain `install` first shows what it would do, and nothing changes until the
+	// person asks for it with --dry-run=false.
+	if commandName == commandInstall {
+		flags.BoolVar(
+			&isDryRun,
+			"dry-run",
+			true,
+			"print what install would do and change nothing; --dry-run=false really installs",
+		)
+	}
+
 	// ExitOnError makes Parse print the problem and end the program, so it never returns one.
 	_ = flags.Parse(commandArguments)
 
@@ -34,22 +48,57 @@ func runSetupCommand(commandName string, commandArguments []string) int {
 		return exitCodeWrongUsage
 	}
 
-	report := runItems(commandName, items)
+	// A dry run of install is a healthcheck: both only look, and both use the same checks the
+	// real install uses to decide what to do.
+	shouldOnlyLook := commandName == commandHealthcheck || isDryRun
+	report := runItems(runItemsInput{shouldOnlyLook: shouldOnlyLook, items: items})
 	writeReport(os.Stdout, report)
+
+	if isDryRun {
+		fmt.Println("Dry run: nothing was changed. --dry-run=false really installs.")
+	}
 
 	if !report.HasProblem() {
 		return exitCodeSuccess
 	}
 
-	if commandName == commandHealthcheck {
-		fmt.Println("Run `dotfilesctl install` to put the missing items in place.")
-	}
+	printNextSteps(printNextStepsInput{shouldOnlyLook: shouldOnlyLook, report: report})
 
 	return exitCodeProblemFound
 }
 
-func runItems(commandName string, items []setup.Item) setup.Report {
-	if commandName == commandHealthcheck {
+type printNextStepsInput struct {
+	// shouldOnlyLook is true for a healthcheck and for a dry run of install.
+	shouldOnlyLook bool
+	report         setup.Report
+}
+
+// printNextSteps tells the person what to do about the items that are not in place.
+func printNextSteps(input printNextStepsInput) {
+	if input.shouldOnlyLook && input.report.HasOutcome(setup.OutcomeMissing) {
+		fmt.Println(
+			"Run `dotfilesctl install --dry-run=false` to put the [missing] items in place.",
+		)
+	}
+
+	if input.report.HasOutcome(setup.OutcomeBlocked) {
+		fmt.Println(
+			"An install does not touch the [blocked] items. " +
+				"Do what each of those lines says, then run this again.",
+		)
+	}
+}
+
+type runItemsInput struct {
+	// shouldOnlyLook reports what is missing or blocked and changes nothing.
+	shouldOnlyLook bool
+	items          []setup.Item
+}
+
+func runItems(input runItemsInput) setup.Report {
+	items := input.items
+
+	if input.shouldOnlyLook {
 		return setup.Healthcheck(items)
 	}
 

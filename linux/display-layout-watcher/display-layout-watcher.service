@@ -3,7 +3,7 @@
 # screen, and makes it the primary screen, each time a monitor is plugged in. A monitor model
 # listed in laptop-primary-monitors.json, next to this file, leaves the laptop screen primary.
 #
-# Installed by `dotfilesctl install`. Read its log with:
+# Installed by `dotfilesctl install --dry-run=false`. Read its log with:
 #   journalctl --user -u display-layout-watcher
 #
 # After changing this file, laptop-primary-monitors.json or the Go code, the running watcher

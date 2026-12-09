@@ -2,6 +2,7 @@ package setup
 
 import (
 	"fmt"
+	"strings"
 )
 
 // The error types in this file are the business rules that can stop an item. Each is its own
@@ -64,4 +65,21 @@ type NotDotfilesRepositoryError struct {
 
 func (err NotDotfilesRepositoryError) Error() string {
 	return err.DirectoryPath + " is not the dotfiles repository (it has no zsh/zshrc)"
+}
+
+// KeyCombinationTakenError means a key combination cannot be given to a window action, because
+// other shortcuts of the desktop already use it. Adding it anyway would leave the person
+// guessing which of the shortcuts the keys trigger.
+type KeyCombinationTakenError struct {
+	KeyCombination string
+	// OtherActions are the names of the shortcuts that already use the keys.
+	OtherActions []string
+}
+
+func (err KeyCombinationTakenError) Error() string {
+	return fmt.Sprintf(
+		"%s is already used by: %s; take the keys away from it first "+
+			"(Settings > Keyboard > View and Customize Shortcuts)",
+		err.KeyCombination, strings.Join(err.OtherActions, ", "),
+	)
 }

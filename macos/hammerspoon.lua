@@ -68,16 +68,57 @@ hs.hotkey.bind(pushWindowKeys, "M", function ()
   window:setFrame(frame)
 end)
 
-hs.hotkey.bind(moveWindowToAnotherMonitorKey, "Left", function ()
-  local window = hs.window.focusedWindow()
+-- The arrow key is the direction the window goes: Up moves it to the monitor above, Left to the
+-- monitor on the left, and so on. The monitors are placed as System Settings > Displays >
+-- Arrange shows them. When there is no monitor in that direction, the screen is nil and the
+-- window stays where it is.
+--
+-- Only a monitor that lines up with the current one on that side counts. Without this,
+-- Hammerspoon only compares the middle points, so a monitor above whose middle is a little to
+-- the right would also count as "on the right".
+hs.screen.strictScreenInDirection = true
 
-  window:moveToScreen(window:screen():previous())
+hs.hotkey.bind(moveWindowToAnotherMonitorKey, "Up", function ()
+  local window = hs.window.focusedWindow()
+  local screenAbove = window:screen():toNorth()
+
+  if screenAbove == nil then
+    return
+  end
+
+  window:moveToScreen(screenAbove)
 end)
 
+hs.hotkey.bind(moveWindowToAnotherMonitorKey, "Down", function ()
+  local window = hs.window.focusedWindow()
+  local screenBelow = window:screen():toSouth()
+
+  if screenBelow == nil then
+    return
+  end
+
+  window:moveToScreen(screenBelow)
+end)
+
+hs.hotkey.bind(moveWindowToAnotherMonitorKey, "Left", function ()
+  local window = hs.window.focusedWindow()
+  local screenOnTheLeft = window:screen():toWest()
+
+  if screenOnTheLeft == nil then
+    return
+  end
+
+  window:moveToScreen(screenOnTheLeft)
+end)
 
 hs.hotkey.bind(moveWindowToAnotherMonitorKey, "Right", function ()
-	local window = hs.window.focusedWindow()
+  local window = hs.window.focusedWindow()
+  local screenOnTheRight = window:screen():toEast()
 
-	window:moveToScreen(window:screen():next())
+  if screenOnTheRight == nil then
+    return
+  end
+
+  window:moveToScreen(screenOnTheRight)
 end)
 

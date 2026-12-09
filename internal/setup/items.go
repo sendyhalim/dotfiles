@@ -15,15 +15,18 @@ const (
 	displayLayoutWatcherFolder  = "display-layout-watcher"
 	displayLayoutWatcherService = "display-layout-watcher.service"
 
-	// GNOME's own names for "move the window to the monitor above" and "... below".
+	// GNOME's own names for "move the window to the monitor above", "... below", "... on the
+	// left" and "... on the right".
 	moveWindowToMonitorAboveAction = "move-to-monitor-up"
 	moveWindowToMonitorBelowAction = "move-to-monitor-down"
-	// The keys macos/hammerspoon.lua uses to move a window to the previous and the next monitor,
-	// with Super (the Windows key) in the place of Cmd. Left goes to the monitor above and Right
-	// to the monitor below, because the display layout watcher puts the external monitor above
-	// the laptop screen.
-	moveWindowToMonitorAboveKeys = "<Super><Control><Alt>Left"
-	moveWindowToMonitorBelowKeys = "<Super><Control><Alt>Right"
+	moveWindowToMonitorLeftAction  = "move-to-monitor-left"
+	moveWindowToMonitorRightAction = "move-to-monitor-right"
+	// The keys macos/hammerspoon.lua uses to move a window to another monitor, with Super (the
+	// Windows key) in the place of Cmd. The arrow key is the direction the window goes.
+	moveWindowToMonitorAboveKeys = "<Super><Control><Alt>Up"
+	moveWindowToMonitorBelowKeys = "<Super><Control><Alt>Down"
+	moveWindowToMonitorLeftKeys  = "<Super><Control><Alt>Left"
+	moveWindowToMonitorRightKeys = "<Super><Control><Alt>Right"
 
 	// NvmFolderName is the folder in the home folder where nvm is cloned. It is exported
 	// because cmd/dotfilesctl needs the same folder to build the data layer's nvm client.
@@ -348,6 +351,16 @@ func buildWindowShortcutItems(input BuildItemsInput) []Item {
 		WindowShortcutItem{
 			Action:          moveWindowToMonitorBelowAction,
 			KeyCombination:  moveWindowToMonitorBelowKeys,
+			WindowShortcuts: windowShortcuts,
+		},
+		WindowShortcutItem{
+			Action:          moveWindowToMonitorLeftAction,
+			KeyCombination:  moveWindowToMonitorLeftKeys,
+			WindowShortcuts: windowShortcuts,
+		},
+		WindowShortcutItem{
+			Action:          moveWindowToMonitorRightAction,
+			KeyCombination:  moveWindowToMonitorRightKeys,
 			WindowShortcuts: windowShortcuts,
 		},
 	}

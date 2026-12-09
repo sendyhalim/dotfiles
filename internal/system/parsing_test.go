@@ -126,3 +126,106 @@ func TestFormatGsettingsTextListWritesAnEmptyList(t *testing.T) {
 		t.Errorf("the list text is %q", formatGsettingsTextList([]string{}))
 	}
 }
+
+func TestNormalizeKeyCombinationMakesEverySpellingOfTheSameKeysEqual(t *testing.T) {
+	wantedKeyCombination := normalizeKeyCombination("<Super><Control><Alt>Left")
+	// GNOME reads each of these as the same keys.
+	sameKeyCombinations := []string{
+		"<Control><Super><Alt>Left",
+		"<Primary><Super><Alt>Left",
+		"<super><ctrl><alt>left",
+		"<Super><Ctl><Mod1>Left",
+		"<Super><Control><Alt><Unknown>Left",
+		"  <Super><Control><Alt>Left\n",
+	}
+
+	for _, sameKeyCombination := range sameKeyCombinations {
+		normalizedKeyCombination := normalizeKeyCombination(sameKeyCombination)
+
+		if normalizedKeyCombination != wantedKeyCombination {
+			t.Errorf(
+				"%q became %q, wanted %q",
+				sameKeyCombination, normalizedKeyCombination, wantedKeyCombination,
+			)
+		}
+	}
+}
+
+func TestNormalizeKeyCombinationKeepsDifferentKeysDifferent(t *testing.T) {
+	wantedKeyCombination := normalizeKeyCombination("<Super><Control><Alt>Left")
+	differentKeyCombinations := []string{
+		"<Super><Control><Alt>Right",
+		"<Super><Shift><Alt>Left",
+		"<Control><Alt>Left",
+		"<Super><Control><Alt><Shift>Left",
+		"Left",
+		"",
+	}
+
+	for _, differentKeyCombination := range differentKeyCombinations {
+		if normalizeKeyCombination(differentKeyCombination) == wantedKeyCombination {
+			t.Errorf("%q should not equal <Super><Control><Alt>Left", differentKeyCombination)
+		}
+	}
+}
+
+// realGnomeSettingsText holds lines `gsettings list-recursively` prints on Ubuntu 26.04: text
+// lists, one text, a true/false value, an empty list and a dictionary with spaces.
+const realGnomeSettingsText = `org.gnome.desktop.wm.keybindings move-to-monitor-up ['<Super><Shift>Up']
+org.gnome.desktop.wm.keybindings switch-to-workspace-left ['<Super>Page_Up', '<Super><Alt>Left', '<Control><Alt>Left']
+org.gnome.desktop.wm.keybindings move-to-workspace-left ['<Super><Shift><Alt>Left', '<Control><Shift><Alt>Left']
+org.gnome.mutter edge-tiling false
+org.gnome.mutter.keybindings toggle-tiled-left @as []
+org.gnome.Ptyxis.Shortcuts close-tab '<ctrl><shift>w'
+org.gnome.settings-daemon.plugins.media-keys custom-keybindings ['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/']
+org.gnome.shell.extensions.tiling-assistant overridden-settings {'org.gnome.mutter.edge-tiling': <@mb nothing>, 'org.gnome.mutter.keybindings.toggle-tiled-left': <@mb nothing>}
+`
+
+func listRealGnomeSettingsUsing(keyCombination string) string {
+	settingNames := listSettingsUsingKeyCombination(listSettingsUsingKeyCombinationInput{
+		settingsText:      realGnomeSettingsText,
+		keyCombination:    keyCombination,
+		exceptSettingName: "org.gnome.desktop.wm.keybindings move-to-monitor-up",
+	})
+
+	return strings.Join(settingNames, ",")
+}
+
+func TestListSettingsUsingKeyCombinationFindsNothingForFreeKeys(t *testing.T) {
+	settingNames := listRealGnomeSettingsUsing("<Super><Control><Alt>Left")
+
+	if settingNames != "" {
+		t.Errorf("settings using the keys are %q, wanted none", settingNames)
+	}
+}
+
+func TestListSettingsUsingKeyCombinationFindsTheKeysInsideAList(t *testing.T) {
+	// The setting spells it "<Control><Alt>Left"; this is the same keys in another spelling.
+	settingNames := listRealGnomeSettingsUsing("<alt><ctrl>left")
+
+	if settingNames != "org.gnome.desktop.wm.keybindings switch-to-workspace-left" {
+		t.Errorf("settings using the keys are %q", settingNames)
+	}
+}
+
+func TestListSettingsUsingKeyCombinationFindsAShortcutSavedAsOneText(t *testing.T) {
+	settingNames := listRealGnomeSettingsUsing("<Control><Shift>w")
+
+	if settingNames != "org.gnome.Ptyxis.Shortcuts close-tab" {
+		t.Errorf("settings using the keys are %q", settingNames)
+	}
+}
+
+func TestListSettingsUsingKeyCombinationLeavesOutTheSettingThatAsks(t *testing.T) {
+	settingNames := listRealGnomeSettingsUsing("<Super><Shift>Up")
+
+	if settingNames != "" {
+		t.Errorf("settings using the keys are %q, wanted none", settingNames)
+	}
+}
+
+func TestTrimGsettingsTextRemovesTheQuotes(t *testing.T) {
+	if trimGsettingsText("'Classic Area Screenshot'\n") != "Classic Area Screenshot" {
+		t.Errorf("the text is %q", trimGsettingsText("'Classic Area Screenshot'\n"))
+	}
+}

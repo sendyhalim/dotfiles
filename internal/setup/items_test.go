@@ -211,12 +211,13 @@ func TestBuildItemsPutsPackagesBeforeToolsAndLinks(t *testing.T) {
 	}
 }
 
-const (
-	moveWindowToMonitorAboveItemName = "window shortcut <Super><Control><Alt>Left " +
-		"for move-to-monitor-up"
-	moveWindowToMonitorBelowItemName = "window shortcut <Super><Control><Alt>Right " +
-		"for move-to-monitor-down"
-)
+// The arrow key is the direction the window goes: Up moves it to the monitor above, and so on.
+var moveWindowToMonitorItemNames = []string{
+	"window shortcut <Super><Control><Alt>Up for move-to-monitor-up",
+	"window shortcut <Super><Control><Alt>Down for move-to-monitor-down",
+	"window shortcut <Super><Control><Alt>Left for move-to-monitor-left",
+	"window shortcut <Super><Control><Alt>Right for move-to-monitor-right",
+}
 
 func TestBuildItemsSetsTheMacosWindowKeysOnLinuxWithGnome(t *testing.T) {
 	items := buildItemsForFixture(itemsFixtureInput{
@@ -224,15 +225,17 @@ func TestBuildItemsSetsTheMacosWindowKeysOnLinuxWithGnome(t *testing.T) {
 		Programs:        []string{"gnome-shell"},
 	})
 
-	assertHasItem(t, items, moveWindowToMonitorAboveItemName)
-	assertHasItem(t, items, moveWindowToMonitorBelowItemName)
+	for _, itemName := range moveWindowToMonitorItemNames {
+		assertHasItem(t, items, itemName)
+	}
 }
 
 func TestBuildItemsSetsNoWindowKeysOnLinuxWithoutGnome(t *testing.T) {
 	items := buildItemsForFixture(itemsFixtureInput{OperatingSystem: model.OperatingSystemLinux})
 
-	assertHasNoItem(t, items, moveWindowToMonitorAboveItemName)
-	assertHasNoItem(t, items, moveWindowToMonitorBelowItemName)
+	for _, itemName := range moveWindowToMonitorItemNames {
+		assertHasNoItem(t, items, itemName)
+	}
 }
 
 // On macOS the keys are set by macos/hammerspoon.lua, not by GNOME settings.
@@ -242,8 +245,9 @@ func TestBuildItemsSetsNoWindowKeysOnMacos(t *testing.T) {
 		Programs:        []string{"gnome-shell"},
 	})
 
-	assertHasNoItem(t, items, moveWindowToMonitorAboveItemName)
-	assertHasNoItem(t, items, moveWindowToMonitorBelowItemName)
+	for _, itemName := range moveWindowToMonitorItemNames {
+		assertHasNoItem(t, items, itemName)
+	}
 }
 
 func TestValidateRepositoryAcceptsTheDotfilesRepository(t *testing.T) {

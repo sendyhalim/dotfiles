@@ -98,6 +98,8 @@ func TestRealFileInTheWayIsNotReplaced(t *testing.T) {
 	item := newRealLinkItem(t)
 	writeRealFile(t, item.LinkPath, "written by hand")
 
+	assertStatus(t, item, StatusBlocked)
+
 	err := item.Apply()
 
 	var realFileInTheWayError RealFileInTheWayError

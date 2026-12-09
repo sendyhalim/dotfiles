@@ -13,6 +13,7 @@ var reportedOutcomes = []setup.Outcome{
 	setup.OutcomeInstalled,
 	setup.OutcomeSkipped,
 	setup.OutcomeMissing,
+	setup.OutcomeBlocked,
 	setup.OutcomeFailed,
 }
 

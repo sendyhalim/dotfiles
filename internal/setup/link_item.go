@@ -50,8 +50,10 @@ func (item LinkItem) Check() (CheckResult, error) {
 		return resultInPlace(), nil
 	}
 
+	// Somebody put a real file or folder here. Replacing it could lose their work, so only the
+	// person can clear it.
 	if linkState.Kind != model.PathKindSymbolicLink {
-		return resultMissing("a real file or folder is in the way; move it away first"), nil
+		return resultBlocked("a real file or folder is in the way; move it away first"), nil
 	}
 
 	if linkState.LinkTargetPath != item.TargetPath {
@@ -133,7 +135,7 @@ func (item DirectoryItem) Check() (CheckResult, error) {
 	}
 
 	if !isDirectory {
-		return resultMissing("a file with this name is in the way; move it away first"), nil
+		return resultBlocked("a file with this name is in the way; move it away first"), nil
 	}
 
 	return resultInPlace(), nil

@@ -95,6 +95,10 @@ type WindowShortcuts interface {
 	ReadKeyCombinations(action string) ([]string, error)
 	// WriteKeyCombinations replaces the action's key combinations with the given list.
 	WriteKeyCombinations(shortcutKeys model.WindowShortcutKeys) error
+	// ListOtherActionsUsing returns the names of the other shortcuts of the desktop that the
+	// key combination already triggers, written so a person can find them. The list is empty
+	// when the keys are free. Two spellings of the same keys count as the same keys.
+	ListOtherActionsUsing(keyCombinationUse model.KeyCombinationUse) ([]string, error)
 }
 
 // Machine is every data layer dependency in one value, so it can be handed around as one thing.

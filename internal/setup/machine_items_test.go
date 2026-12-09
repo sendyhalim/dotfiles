@@ -277,7 +277,8 @@ func TestManualStepItemCannotBeAppliedAndGivesTheInstruction(t *testing.T) {
 		Instruction: "install it from https://brew.sh, then run this again",
 	}
 
-	checkResult := assertStatus(t, item, StatusMissing)
+	// Blocked, not missing: an install cannot do the step, so it must not try.
+	checkResult := assertStatus(t, item, StatusBlocked)
 
 	if checkResult.Detail != item.Instruction {
 		t.Errorf("detail is %q", checkResult.Detail)

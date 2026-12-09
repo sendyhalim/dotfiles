@@ -279,6 +279,9 @@ func (nodeVersionManager *fakeNodeVersionManager) InstallLatestLongTermSupportAs
 // fakeWindowShortcuts remembers the key combinations of each window action.
 type fakeWindowShortcuts struct {
 	keyCombinationsByAction map[string][]string
+	// otherActionsByKeyCombination names the other shortcuts that already use a key
+	// combination. A key combination that is not in the map is free.
+	otherActionsByKeyCombination map[string][]string
 	// writeCount is how many times the key combinations of any action were changed.
 	writeCount int
 }
@@ -294,6 +297,12 @@ func (windowShortcuts *fakeWindowShortcuts) WriteKeyCombinations(
 	windowShortcuts.writeCount++
 
 	return nil
+}
+
+func (windowShortcuts *fakeWindowShortcuts) ListOtherActionsUsing(
+	keyCombinationUse model.KeyCombinationUse,
+) ([]string, error) {
+	return windowShortcuts.otherActionsByKeyCombination[keyCombinationUse.KeyCombination], nil
 }
 
 func assertStatus(t *testing.T, item Item, wantedStatus Status) CheckResult {

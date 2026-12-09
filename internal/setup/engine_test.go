@@ -177,3 +177,64 @@ func TestInstallFailsAnItemThatIsStillMissingAfterApply(t *testing.T) {
 		t.Errorf("detail is %q, wanted %q", report.ItemReports[0].Detail, wantedDetail)
 	}
 }
+
+func TestHealthcheckReportsABlockedItemAsAProblem(t *testing.T) {
+	report := Healthcheck([]Item{
+		&fakeItem{name: "in place", status: StatusInPlace},
+		&fakeItem{name: "blocked", status: StatusBlocked},
+	})
+
+	assertOutcomes(t, report, []Outcome{OutcomeOK, OutcomeBlocked})
+
+	if !report.HasProblem() {
+		t.Error("a report with a blocked item should have a problem")
+	}
+
+	if report.ItemReports[1].Detail != "detail of blocked" {
+		t.Errorf("detail of the blocked item is %q", report.ItemReports[1].Detail)
+	}
+}
+
+func TestInstallDoesNotTouchABlockedItem(t *testing.T) {
+	announcedItemNames := []string{}
+	// Had Install called Apply, this item would be in place afterwards.
+	blockedItem := &fakeItem{
+		name: "blocked", status: StatusBlocked, statusAfterApply: StatusInPlace,
+	}
+
+	report := Install(InstallInput{
+		Items: []Item{
+			blockedItem,
+			&fakeItem{name: "missing", status: StatusMissing, statusAfterApply: StatusInPlace},
+		},
+		OnItemInstallStarting: func(itemName string) {
+			announcedItemNames = append(announcedItemNames, itemName)
+		},
+	})
+
+	// The blocked item does not stop the item after it.
+	assertOutcomes(t, report, []Outcome{OutcomeBlocked, OutcomeInstalled})
+	assertStatus(t, blockedItem, StatusBlocked)
+
+	if strings.Join(announcedItemNames, ",") != "missing" {
+		t.Errorf("announced items are %v, wanted [missing]", announcedItemNames)
+	}
+
+	if !report.HasProblem() {
+		t.Error("a report with a blocked item should have a problem")
+	}
+}
+
+func TestReportHasOutcomeOnlyForOutcomesThatHappened(t *testing.T) {
+	report := Healthcheck([]Item{
+		&fakeItem{name: "missing", status: StatusMissing},
+	})
+
+	if !report.HasOutcome(OutcomeMissing) {
+		t.Error("the report has a missing item")
+	}
+
+	if report.HasOutcome(OutcomeBlocked) {
+		t.Error("the report has no blocked item")
+	}
+}

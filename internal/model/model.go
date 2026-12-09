@@ -65,6 +65,15 @@ type WindowShortcutKeys struct {
 	// Action is the desktop's own name for what the keys do, for example "move-to-monitor-up".
 	Action string
 	// KeyCombinations are the keys that trigger the action, in the desktop's own notation, for
-	// example "<Super><Control><Alt>Left".
+	// example "<Super><Control><Alt>Up".
 	KeyCombinations []string
+}
+
+// KeyCombinationUse asks which shortcuts of the desktop a key combination already triggers.
+type KeyCombinationUse struct {
+	// KeyCombination is written in the desktop's own notation, for example
+	// "<Super><Control><Alt>Up".
+	KeyCombination string
+	// Action is the window action that wants the keys. It is left out of the answer.
+	Action string
 }
