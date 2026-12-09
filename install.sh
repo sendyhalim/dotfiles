@@ -1,170 +1,85 @@
 #!/bin/bash
-PWD=$PWD
+# Puts these dotfiles in place on this laptop. Safe to run again.
+#
+# It does three things:
+#   1. Installs Go when Go is missing.
+#   2. Builds dotfilesctl, the Go program in cmd/dotfilesctl and internal/setup, and saves it as
+#      ~/.local/bin/dotfilesctl. That folder is on the PATH (zsh/paths.zsh adds it), so after
+#      this run `dotfilesctl` works from any folder.
+#   3. Runs `dotfilesctl install`, which puts in place whatever is missing.
+#
+# Afterwards, from any folder:
+#   dotfilesctl healthcheck  only look, and report what is missing; changes nothing
+#   dotfilesctl install      put in place whatever is missing
+#
+# Run this script again after changing the Go code: dotfilesctl is only built here, so until
+# then `dotfilesctl` still runs the old code. The unit tests run with: go test ./...
+#
+# The display layout watcher is this same program, kept running by a background service. After a
+# rebuild it still runs the old code until you restart it:
+#   systemctl --user restart display-layout-watcher
 
-ZSH_CUSTOM_DIR=~/.zsh-custom
-VIM_DIR=$HOME/.vim
-NEOVIM_DIR=$HOME/.config/nvim
+set -euo pipefail
 
-dotfiles=()
-os="macos"
-ln_flags="-shf"
+REPOSITORY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-# Prepare for Linux
-# -----------------------------------------------
-prepare_linux() {
-    echo "Preparing Linux"
-    os="linux"
-    ln_flags="-sT"
-    dotfiles=(
-        "tmux.conf"
-        "spacemacs"
-    )
+PROGRAM_DIR="$HOME/.local/bin"
+PROGRAM_PATH="$PROGRAM_DIR/dotfilesctl"
+
+install_go() {
+    echo "Go is not installed. Installing it, because dotfilesctl is written in Go."
 
     if command -v apt-get >/dev/null; then
-        local apt_packages=(
-            build-essential git curl
-            zsh tmux xclip neovim
-            git-delta icdiff             # git pager + difftool (gitconfig)
-            silversearcher-ag ripgrep    # fzf/ack.vim, nvim-spectre
-            universal-ctags              # tagbar
-        )
-        local missing=()
-        for pkg in "${apt_packages[@]}"; do
-            dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
-        done
-        if [ ${#missing[@]} -gt 0 ]; then
-            echo "Installing ${missing[*]}"
-            sudo apt-get update && sudo apt-get install -y "${missing[@]}"
+        # `apt-get update` reports an error when even one package source is broken. The other
+        # sources are still updated, so the install below is tried anyway.
+        if ! sudo apt-get update; then
+            echo "Warning: apt-get update reported an error. Trying to install Go anyway." >&2
         fi
+
+        sudo apt-get install -y golang-go
+
+        return
     fi
+
+    if command -v brew >/dev/null; then
+        brew install go
+
+        return
+    fi
+
+    echo "Stopped: Go is not installed, and neither apt-get nor Homebrew is here to install it." >&2
+    echo "Install Go from https://go.dev/dl/ and run this again." >&2
+
+    exit 1
 }
 
-# Prepare for macOS
-# -----------------------------------------------
-prepare_macos() {
-    echo "Preparing macOS"
-    dotfiles=(
-        "slate"
-        "tmux.conf"
-        "spacemacs"
-    )
-
-    # Compilers, make, git
-    if ! xcode-select -p >/dev/null 2>&1; then
-        xcode-select --install
-    fi
-
-    if ! command -v brew >/dev/null; then
-        echo "Homebrew not found, install it from https://brew.sh and rerun"
-        exit 1
-    fi
-
-    local brew_packages=(
-        git curl zsh tmux neovim
-        git-delta icdiff
-        the_silver_searcher ripgrep
-        universal-ctags
-    )
-    local missing=()
-    for pkg in "${brew_packages[@]}"; do
-        brew list --formula "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
-    done
-    if [ ${#missing[@]} -gt 0 ]; then
-        echo "Installing ${missing[*]}"
-        brew install "${missing[@]}"
-    fi
-}
-
-# Tools shared by both OSes
-# -----------------------------------------------
-install_tools() {
-    # oh-my-zsh (sourced by zsh/zshrc). Cloned directly so its installer
-    # doesn't overwrite the symlinked ~/.zshrc.
-    if [ ! -d "$HOME/.oh-my-zsh" ]; then
-        git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$HOME/.oh-my-zsh"
-    fi
-
-    # Make zsh the login shell
-    local zsh_path
-    zsh_path=$(command -v zsh)
-    if [ -n "$zsh_path" ] && [ "$(basename "$SHELL")" != "zsh" ]; then
-        grep -qx "$zsh_path" /etc/shells || echo "$zsh_path" | sudo tee -a /etc/shells >/dev/null
-        chsh -s "$zsh_path"
-    fi
-
-    # Antidote (zsh plugin manager, used by zsh/plugins.zsh)
-    local antidote_dir=$HOME/.antidote
-    if [ ! -d "$antidote_dir" ]; then
-        git clone --depth=1 https://github.com/mattmc3/antidote.git "$antidote_dir"
-    fi
-
-    # nvm + latest LTS node
-    local nvm_dir=$HOME/.nvm
-    if [ ! -d "$nvm_dir" ]; then
-        git clone https://github.com/nvm-sh/nvm.git "$nvm_dir"
-        git -C "$nvm_dir" checkout "$(git -C "$nvm_dir" describe --abbrev=0 --tags)"
-    fi
-    (
-        export NVM_DIR=$nvm_dir
-        . "$NVM_DIR/nvm.sh"
-        nvm install --lts
-        nvm alias default 'lts/*'
-    )
-
-    # vim-plug (vim + neovim)
-    for plug_path in "$VIM_DIR/autoload/plug.vim" "$HOME/.local/share/nvim/site/autoload/plug.vim"; do
-        if [ ! -f "$plug_path" ]; then
-            curl -fLo "$plug_path" --create-dirs \
-                https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
-        fi
-    done
-}
-
-if [[ $(uname) == "Linux" ]]; then
-    prepare_linux
-else
-    prepare_macos
+if ! command -v go >/dev/null; then
+    install_go
 fi
 
-install_tools
+mkdir -p "$PROGRAM_DIR"
 
-# OS Specific files
-# -----------------------------------------------
-echo "Creating links on $os"
-for i in "${dotfiles[@]}"; do
-    ln "$ln_flags" $PWD/$os/$i ~/.$i
-done
+# -ldflags "-X ..." writes this repository's folder into the program while building it. That is
+# how `dotfilesctl` finds the repository when it is run from another folder.
+#
+# The program is built under a temporary name and then moved into place. The display layout
+# watcher service runs this same program all day, and Linux refuses to write into a program
+# file that is running ("Text file busy"). Moving a new file over it is allowed: the running
+# watcher keeps the old program until it is restarted.
+(
+    cd "$REPOSITORY_DIR"
+    go build \
+        -ldflags "-X 'main.defaultRepositoryDirectory=$REPOSITORY_DIR'" \
+        -o "$PROGRAM_PATH.new" \
+        ./cmd/dotfilesctl
+)
+mv -f "$PROGRAM_PATH.new" "$PROGRAM_PATH"
+echo "Built $PROGRAM_PATH"
 
-# General files
-# -----------------------------------------------
-if [ ! -d $ZSH_CUSTOM_DIR ]; then
-    ln "$ln_flags" $PWD/zsh/zsh-custom $ZSH_CUSTOM_DIR
+# A new laptop gets ~/.local/bin on its PATH from zsh/paths.zsh, but only in a terminal opened
+# after this first run.
+if ! command -v dotfilesctl >/dev/null; then
+    echo "Note: $PROGRAM_DIR is not on your PATH yet. Open a new terminal to run \`dotfilesctl\`."
 fi
 
-ln "$ln_flags" "$PWD/zsh" "$HOME/.zsh"
-ln "$ln_flags" "$PWD/zsh/zshrc" "$HOME/.zshrc"
-ln "$ln_flags" "$PWD/git/gitconfig" "$HOME/.gitconfig"
-ln "$ln_flags" "$PWD/git/gitignore" "$HOME/.gitignore"
-
-# Tmux
-TMUX_DIR=$HOME/.tmux
-mkdir -p "$TMUX_DIR"
-ln "$ln_flags" "$PWD/tmux" "$TMUX_DIR/config"
-
-# Vimrc
-# -----------------------------------------------
-mkdir -p "$VIM_DIR"
-
-ln "$ln_flags" "$VIM_DIR" "$NEOVIM_DIR"
-ln "$ln_flags" "$PWD/vimrc/config" "$VIM_DIR/config"
-ln "$ln_flags" "$PWD/vimrc/vimrc" "$NEOVIM_DIR/init.vim"
-ln "$ln_flags" "$PWD/vimrc/vimrc" ~/.neovimrc
-ln "$ln_flags" "$PWD/vimrc/vimrc" ~/.vimrc
-ln "$ln_flags" "$PWD/vimrc/ideavimrc" ~/.ideavimrc
-ln "$ln_flags" "$PWD/vimrc/xvimrc" ~/.xvimrc
-ln "$ln_flags" "$PWD/alacritty.toml" ~/.alacritty.toml
-
-# Hammerspoon
-HAMMERSPOON_DIR=$HOME/.hammerspoon
-mkdir -p $HAMMERSPOON_DIR
-ln "$ln_flags" "$PWD/$os/hammerspoon.lua" "$HAMMERSPOON_DIR/init.lua"
+exec "$PROGRAM_PATH" install

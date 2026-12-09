@@ -1,0 +1,33 @@
+# A systemd user service: Linux starts it for you when you log in to the desktop, with no root.
+# It runs `dotfilesctl watch-display-layout`, which puts the external monitor above the laptop
+# screen, and makes it the primary screen, each time a monitor is plugged in. A monitor model
+# listed in laptop-primary-monitors.json, next to this file, leaves the laptop screen primary.
+#
+# Installed by `dotfilesctl install`. Read its log with:
+#   journalctl --user -u display-layout-watcher
+#
+# After changing this file, laptop-primary-monitors.json or the Go code, the running watcher
+# still uses the old version. Restart it with:
+#   systemctl --user daemon-reload && systemctl --user restart display-layout-watcher
+
+[Unit]
+Description=Keep the external monitor above the laptop screen and make it the primary screen
+# Stop with the desktop session, and start only once the desktop is up, because the watcher
+# talks to GNOME's display service.
+PartOf=graphical-session.target
+After=graphical-session.target
+# Give up after 5 failed starts within 5 minutes. Without this limit a watcher that can never
+# start (for example after a GNOME update changed the display service) would be restarted, and
+# write an error to the log, every 10 seconds forever.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+# %h is your home folder. install.sh builds dotfilesctl into this path.
+ExecStart=%h/.local/bin/dotfilesctl watch-display-layout
+# The watcher ends with an error when its connection to the desktop closes. This starts it again.
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target
