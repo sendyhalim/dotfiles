@@ -23,6 +23,8 @@ type FileSystem interface {
 	RemoveSymbolicLink(path string) error
 	// CreateDirectory also creates the missing parent folders.
 	CreateDirectory(path string) error
+	// ReadFile returns the text of a file. It follows a symbolic link at the path.
+	ReadFile(path string) (string, error)
 }
 
 // PackageManager installs packages: apt-get on Debian and Ubuntu, Homebrew on macOS.
@@ -101,6 +103,17 @@ type WindowShortcuts interface {
 	ListOtherActionsUsing(keyCombinationUse model.KeyCombinationUse) ([]string, error)
 }
 
+// NetworkManager changes the settings of NetworkManager, the Linux service that connects the
+// laptop to wifi and wired networks. Its settings folder belongs to root, so both methods ask
+// for the person's password through sudo.
+type NetworkManager interface {
+	// InstallSettingsFile copies a settings file into NetworkManager's settings folder.
+	InstallSettingsFile(request model.FileCopyRequest) error
+	// ReloadSettings makes NetworkManager read its settings files again, without dropping the
+	// connections that are up.
+	ReloadSettings() error
+}
+
 // Machine is every data layer dependency in one value, so it can be handed around as one thing.
 type Machine struct {
 	FileSystem         FileSystem
@@ -112,4 +125,5 @@ type Machine struct {
 	UserServices       UserServices
 	NodeVersionManager NodeVersionManager
 	WindowShortcuts    WindowShortcuts
+	NetworkManager     NetworkManager
 }

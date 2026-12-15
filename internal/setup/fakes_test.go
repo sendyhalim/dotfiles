@@ -10,14 +10,24 @@ import (
 // The fakes in this file stand in for the data layer. Each keeps its state in memory, so a test
 // can call Apply and then ask Check what the item sees, without touching the real machine.
 
-// fakeFileSystem remembers what sits at each path. It does not model parent folders: a link
-// reached through another link is covered by the tests in real_file_system_test.go instead.
+// fakeFileSystem remembers what sits at each path, and the text of each file. It does not model
+// parent folders: a link reached through another link is covered by the tests in
+// real_file_system_test.go instead.
 type fakeFileSystem struct {
 	stateByPath map[string]model.PathState
+	textByPath  map[string]string
 }
 
 func newFakeFileSystem() *fakeFileSystem {
-	return &fakeFileSystem{stateByPath: map[string]model.PathState{}}
+	return &fakeFileSystem{
+		stateByPath: map[string]model.PathState{},
+		textByPath:  map[string]string{},
+	}
+}
+
+func (fileSystem *fakeFileSystem) addFileWithText(path string, text string) {
+	fileSystem.addFile(path)
+	fileSystem.textByPath[path] = text
 }
 
 func (fileSystem *fakeFileSystem) addFile(path string) {
@@ -94,6 +104,14 @@ func (fileSystem *fakeFileSystem) CreateDirectory(path string) error {
 	fileSystem.addDirectory(path)
 
 	return nil
+}
+
+func (fileSystem *fakeFileSystem) ReadFile(path string) (string, error) {
+	if fileSystem.resolve(path).Kind != model.PathKindFile {
+		return "", errors.New("no such file: " + path)
+	}
+
+	return fileSystem.textByPath[path], nil
 }
 
 // fakePackageManager remembers which packages are installed.
@@ -303,6 +321,33 @@ func (windowShortcuts *fakeWindowShortcuts) ListOtherActionsUsing(
 	keyCombinationUse model.KeyCombinationUse,
 ) ([]string, error) {
 	return windowShortcuts.otherActionsByKeyCombination[keyCombinationUse.KeyCombination], nil
+}
+
+// fakeNetworkManager copies settings files inside the fake filesystem.
+type fakeNetworkManager struct {
+	fileSystem *fakeFileSystem
+	// reloadCount is how many times NetworkManager was asked to read its settings again.
+	reloadCount int
+}
+
+func (networkManager *fakeNetworkManager) InstallSettingsFile(
+	request model.FileCopyRequest,
+) error {
+	text, err := networkManager.fileSystem.ReadFile(request.SourcePath)
+
+	if err != nil {
+		return err
+	}
+
+	networkManager.fileSystem.addFileWithText(request.DestinationPath, text)
+
+	return nil
+}
+
+func (networkManager *fakeNetworkManager) ReloadSettings() error {
+	networkManager.reloadCount++
+
+	return nil
 }
 
 func assertStatus(t *testing.T, item Item, wantedStatus Status) CheckResult {

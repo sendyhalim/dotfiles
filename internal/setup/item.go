@@ -1,7 +1,7 @@
 // Package setup is the service layer of dotfilesctl. It holds the rules: what must be in place
 // on a laptop (links to the config files in this repository, packages, tools cloned from
-// GitHub, window shortcuts, one background service), how to tell whether each is in place, and
-// in which order to install them.
+// GitHub, window shortcuts, one background service, a NetworkManager settings file), how to tell
+// whether each is in place, and in which order to install them.
 //
 // It never touches the machine itself. Everything it needs from the machine is an interface in
 // ports.go. The real implementations are in internal/system (the data layer), and the tests in

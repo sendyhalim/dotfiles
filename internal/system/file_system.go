@@ -112,6 +112,17 @@ func (fileSystem FileSystem) CreateDirectory(path string) error {
 	return os.MkdirAll(path, directoryPermissions)
 }
 
+// ReadFile returns the text of a file. It follows a symbolic link at the path.
+func (fileSystem FileSystem) ReadFile(path string) (string, error) {
+	content, err := os.ReadFile(path)
+
+	if err != nil {
+		return "", err
+	}
+
+	return string(content), nil
+}
+
 func isSymbolicLink(fileInfo fs.FileInfo) bool {
 	return fileInfo.Mode()&fs.ModeSymlink != 0
 }

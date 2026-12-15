@@ -77,3 +77,9 @@ type KeyCombinationUse struct {
 	// Action is the window action that wants the keys. It is left out of the answer.
 	Action string
 }
+
+// FileCopyRequest asks to copy the file at SourcePath to DestinationPath.
+type FileCopyRequest struct {
+	SourcePath      string
+	DestinationPath string
+}

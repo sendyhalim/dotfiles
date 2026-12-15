@@ -106,6 +106,30 @@ the same layout instead.
 - After changing the Go code, run `./install.sh` and restart it the same way.
 - Read its log with `journalctl --user -u display-layout-watcher`.
 
+### A phone on a USB cable does not become the internet (Linux with NetworkManager)
+A phone with USB tethering (an iPhone's Personal Hotspot, Android's USB tethering) shows up as a
+wired network. By default NetworkManager creates a "Wired connection N" for it that connects by
+itself, so the laptop starts using the phone's mobile data just because the phone is charging.
+
+`dotfilesctl install --dry-run=false` copies
+`linux/network-manager/dotfiles-no-auto-connect-phone.conf` to
+`/etc/NetworkManager/conf.d/` (with sudo) and makes NetworkManager read its settings again. After
+that, NetworkManager creates no automatic connection for an iPhone (driver `ipheth`) or an Android
+phone (driver `rndis_host`). USB network adapters and docks use other drivers, so they still
+connect by themselves.
+
+- To use the phone's internet on purpose, connect it by hand: Settings > Network, or
+  `nmcli device connect <device>` (`nmcli device` lists the devices).
+- A phone that was plugged in before the install may still have its "Wired connection N". It goes
+  away when the phone is unplugged, or when the laptop restarts.
+- The file in `/etc` is a copy. After changing the one in this repository, install again;
+  until then `dotfilesctl healthcheck` reports it as `[missing]`.
+- An Android phone whose `nmcli -f GENERAL.DRIVER device show` prints another driver (newer
+  phones may use `cdc_ncm`) is not covered. Add `driver:<that driver>` to the file. `cdc_ncm` is
+  left out on purpose: some USB network adapters and docks use it too.
+- To undo it: `sudo rm /etc/NetworkManager/conf.d/dotfiles-no-auto-connect-phone.conf` and
+  `sudo nmcli general reload conf`.
+
 ## Window shortcuts
 The keys that move a window to another monitor are the same on macOS and on Linux with GNOME. On
 Linux, Super (the Windows key) takes the place of Cmd. The other window keys still differ between

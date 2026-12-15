@@ -41,6 +41,7 @@ func buildItemsForFixture(input itemsFixtureInput) []Item {
 			WindowShortcuts: &fakeWindowShortcuts{
 				keyCombinationsByAction: map[string][]string{},
 			},
+			NetworkManager: &fakeNetworkManager{fileSystem: fileSystem},
 		},
 		Warn: ignoreWarning,
 	})
@@ -248,6 +249,47 @@ func TestBuildItemsSetsNoWindowKeysOnMacos(t *testing.T) {
 	for _, itemName := range moveWindowToMonitorItemNames {
 		assertHasNoItem(t, items, itemName)
 	}
+}
+
+const noAutoConnectPhoneItemName = "NetworkManager settings " +
+	"/etc/NetworkManager/conf.d/dotfiles-no-auto-connect-phone.conf"
+
+func TestBuildItemsCopiesTheNetworkManagerSettingsOnLinuxWithNetworkManager(t *testing.T) {
+	items := buildItemsForFixture(itemsFixtureInput{
+		OperatingSystem: model.OperatingSystemLinux,
+		Programs:        []string{"nmcli"},
+	})
+
+	item := assertHasItem(t, items, noAutoConnectPhoneItemName)
+	settingsItem, isSettingsItem := item.(NetworkManagerSettingsItem)
+
+	if !isSettingsItem {
+		t.Fatalf("%q is not a NetworkManagerSettingsItem", item.Name())
+	}
+
+	wantedSourceFilePath := "/repository/linux/network-manager/dotfiles-no-auto-connect-phone.conf"
+
+	if settingsItem.SourceFilePath != wantedSourceFilePath {
+		t.Errorf("the source file is %q", settingsItem.SourceFilePath)
+	}
+}
+
+func TestBuildItemsHasNoNetworkManagerSettingsOnLinuxWithoutNetworkManager(t *testing.T) {
+	items := buildItemsForFixture(itemsFixtureInput{
+		OperatingSystem: model.OperatingSystemLinux,
+		Programs:        []string{"apt-get", "gnome-shell"},
+	})
+
+	assertHasNoItem(t, items, noAutoConnectPhoneItemName)
+}
+
+func TestBuildItemsHasNoNetworkManagerSettingsOnMacos(t *testing.T) {
+	items := buildItemsForFixture(itemsFixtureInput{
+		OperatingSystem: model.OperatingSystemMacos,
+		Programs:        []string{"nmcli"},
+	})
+
+	assertHasNoItem(t, items, noAutoConnectPhoneItemName)
 }
 
 func TestValidateRepositoryAcceptsTheDotfilesRepository(t *testing.T) {

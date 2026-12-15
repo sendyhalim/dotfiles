@@ -15,6 +15,14 @@ const (
 	displayLayoutWatcherFolder  = "display-layout-watcher"
 	displayLayoutWatcherService = "display-layout-watcher.service"
 
+	// networkManagerSettingsFolderPath is where NetworkManager reads extra settings files. It
+	// reads every "*.conf" file there, in the order of their names.
+	networkManagerSettingsFolderPath = "/etc/NetworkManager/conf.d"
+	// noAutoConnectPhoneSettingsFileName keeps a phone plugged in with a USB cable from becoming
+	// the laptop's internet by itself. The file has the same name in the repository and in
+	// NetworkManager's folder, so the copy in /etc is easy to trace back here.
+	noAutoConnectPhoneSettingsFileName = "dotfiles-no-auto-connect-phone.conf"
+
 	// GNOME's own names for "move the window to the monitor above", "... below", "... on the
 	// left" and "... on the right".
 	moveWindowToMonitorAboveAction = "move-to-monitor-up"
@@ -94,6 +102,7 @@ func BuildItems(input BuildItemsInput) []Item {
 	items = append(items, buildLinkItems(input)...)
 	items = append(items, buildWindowShortcutItems(input)...)
 	items = append(items, buildDisplayLayoutWatcherItems(input)...)
+	items = append(items, buildNetworkManagerItems(input)...)
 
 	return items
 }
@@ -393,6 +402,37 @@ func buildDisplayLayoutWatcherItems(input BuildItemsInput) []Item {
 		UserServiceItem{
 			ServiceName:  displayLayoutWatcherService,
 			UserServices: machine.UserServices,
+		},
+	}
+}
+
+// buildNetworkManagerItems returns the settings files of NetworkManager, the Linux service that
+// connects the laptop to wifi and wired networks. A Linux that does not use NetworkManager has no
+// nmcli, its command line program, and gets none of them.
+func buildNetworkManagerItems(input BuildItemsInput) []Item {
+	environment := input.Environment
+	machine := input.Machine
+
+	if environment.OperatingSystem != model.OperatingSystemLinux {
+		return []Item{}
+	}
+
+	_, hasNetworkManager := machine.Programs.FindProgram("nmcli")
+
+	if !hasNetworkManager {
+		return []Item{}
+	}
+
+	return []Item{
+		NetworkManagerSettingsItem{
+			SourceFilePath: environment.repositoryPath(
+				"linux", "network-manager", noAutoConnectPhoneSettingsFileName,
+			),
+			InstalledFilePath: filepath.Join(
+				networkManagerSettingsFolderPath, noAutoConnectPhoneSettingsFileName,
+			),
+			FileSystem:     machine.FileSystem,
+			NetworkManager: machine.NetworkManager,
 		},
 	}
 }

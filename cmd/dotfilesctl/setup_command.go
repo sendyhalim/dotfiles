@@ -182,6 +182,7 @@ func buildMachine(input buildMachineInput) setup.Machine {
 			DirectoryPath: filepath.Join(input.homeDirectoryPath, setup.NvmFolderName),
 		},
 		WindowShortcuts: system.GnomeWindowShortcuts{},
+		NetworkManager:  system.NetworkManager{},
 	}
 }
 
