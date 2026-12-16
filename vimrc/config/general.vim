@@ -56,3 +56,20 @@ set list lcs=tab:\┊\ ,trail:~,eol:¬
 
 " Set vertical split separator
 set fillchars+=vert:\┊
+
+" Use xclip for the system clipboard, the same tool as tmux.
+" On GNOME Wayland, wl-copy opens a hidden window to get focus,
+" and GNOME then shows a '"wl-clipboard" is ready' notification
+" on every copy.
+let g:clipboard = {
+  \ 'name': 'xclip',
+  \ 'copy': {
+  \   '+': ['xclip', '-quiet', '-i', '-selection', 'clipboard'],
+  \   '*': ['xclip', '-quiet', '-i', '-selection', 'primary'],
+  \ },
+  \ 'paste': {
+  \   '+': ['xclip', '-o', '-selection', 'clipboard'],
+  \   '*': ['xclip', '-o', '-selection', 'primary'],
+  \ },
+  \ 'cache_enabled': 1,
+  \ }
